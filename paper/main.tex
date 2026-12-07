@@ -1,0 +1,254 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[margin=0.95in]{geometry}
+\usepackage{amsmath,xcolor}
+\usepackage{xurl}
+\definecolor{inkblue}{RGB}{30,87,113}
+\input{numbers}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt plus 1pt}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.16}
+\newcommand{\syn}{Phase~\PhaseSyn}
+\newcommand{\real}{Phase~\PhaseReal}
+\newcommand{\ci}{\Confidence\% CI}
+\newcommand{\val}[1]{\csname #1\endcsname}
+\newcommand{\effect}[1]{\ensuremath{\val{#1Estimate}\;[\val{#1Lower},\,\val{#1Upper}]}}
+\newcommand{\entry}[1]{\texttt{\val{#1Hash}}}
+
+
+\newcommand{\synrow}[1]{\val{#1Strength}&\effect{#1Market}&\effect{#1Fixed}\\}
+\newcommand{\bsrow}[1]{\val{#1Strength}&\val{#1Price}&\val{#1Off}&\val{#1Profit}\\}
+\newcommand{\senrow}[1]{\val{#1Strength}&\val{#1Remain}&\effect{#1CleanMarket}&\effect{#1CleanFixed}\\}
+\newcommand{\exrow}[1]{\val{#1Strength}&\val{#1TrainedTrain}&\val{#1TrainedTest}&\val{#1FixedTrain}&\val{#1FixedTest}\\}
+\newcommand{\grossrow}[2]{#1&\val{#2Total}&\effect{#2Gross}&\val{#2Trades}&\val{#2Abstentions}\\}
+\title{\bfseries Can a reward-trained fly connectome model forecast prediction markets?}
+\author{Luca Volpi Benowitz\\ \small Undergraduate student, University of Pennsylvania, Philadelphia, PA, USA\\ \small\texttt{lucavolpibenowitz@gmail.com}}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+I added a reward-dependent learning rule to the mushroom body of a simplified spiking model of the fruit-fly brain. A cue-conditioning test established that rewarding a fixed input could change the circuit's preference in the designated direction. I then tested, in preregistered experiments, whether the same rule improved held-out probability forecasts. On synthetic markets, the trained circuit had higher Brier loss than the exact price-only posterior and the circuit with learning switched off at every tested signal strength, including when the signal gave the underlying probability. On \NReal{} historical Polymarket test markets, the trained circuit scored \TrainedBrier{}, the raw market price \PriceBrier{}, and the learning-off circuit \FixedBrier{} (lower is better). The mean paired improvements were \effect{RealMarket} against price and \effect{RealFixed} against learning off (\ci{}s). Both intervals lie entirely below zero. For this setup, the data rule out an improvement of any size at the \Confidence\% level. All decisions were simulated. There was no live trading or real money.
+\end{abstract}
+
+\section*{Introduction}
+The FlyWire project produced a brain-wide neuronal wiring diagram of an adult female \emph{Drosophila melanogaster}, with synapses, cell types, classes, nerves, hemilineages, and predicted neurotransmitter identities represented in linked data products \cite{dorkenwald2024,schlegel2024}. A wiring diagram is an anatomical resource. It does not by itself specify how activity moves through the circuit, how sensory input is represented, or how synapses change with experience. Shiu et al. converted the adult-brain connectome into a leaky integrate-and-fire model and used it to study sensorimotor processing \cite{shiu2024}. Their study tested model-derived predictions by optogenetically activating defined neuron populations and measuring downstream activity and behavior \cite{shiu2024}. The present project uses that model as a fixed substrate. It does not claim to reproduce an organism or to model subjective experience.
+
+The mushroom body supplies a useful, circumscribed place to test an added learning mechanism. Kenyon cells carry sensory representations through parallel axons, while mushroom-body output neurons (MBONs) receive those signals in spatially segregated compartments. Dopaminergic neurons converge on compartmentalized Kenyon-cell--MBON synapses, an architecture proposed to support associative learning \cite{aso2014architecture}. Experiments link different MBON pathways to valence and memory-based action selection \cite{aso2014valence}. PAM dopamine neurons have been shown to signal sugar reward for odor memory \cite{liu2012}, whereas activation of a PPL1 subset can provide aversive reinforcement \cite{claridgechang2009}. Pairing odor activity with selected dopamine neurons can also produce odor-specific depression at mushroom-body output synapses \cite{hige2015}. These findings motivate an engineered compartment-specific teaching rule. They do not determine its exact formula, parameters, or the representation of market variables used here.
+
+Prediction-market contracts offer a concrete probability-forecasting benchmark. A binary contract price is often interpreted as a forecast of the event probability, although that interpretation depends on traders' beliefs, risk preferences, market design, and other assumptions \cite{wolfers2004,wolferszitzewitz2006,manski2006}. This makes the price a demanding comparator for a model whose inputs are restricted to market-internal information: the price, its recent change, and the time to scheduled close. Forecast quality is evaluated here with the Brier score, a squared-error score for probability forecasts \cite{brier1950,gneiting2007}. A model can make decisions that appear profitable under a stylized accounting rule while still yielding worse probability forecasts. The primary outcome is therefore paired Brier improvement, not trading profit.
+
+This study asks whether a reward-based learning rule added to a connectome-derived circuit can improve held-out binary-market forecasts over both the market price and the same circuit with learning disabled. The test sequence was preregistered in dated repository records before the corresponding results were read, following the general rationale of separating design decisions from outcomes \cite{nosek2018}. A cue-conditioning experiment first asked whether the rule could change the circuit's readout in its intended direction. Two forecasting experiments then applied the fixed configuration to synthetic markets and to historical Polymarket markets. The answer was negative. The cue test passed, but neither forecasting phase passed its preregistered gate. The historical intervals lie below zero against both benchmarks.
+
+\clearpage
+\section*{Methods}
+\subsection*{Brain model and input encoding}
+I used the leaky integrate-and-fire model of Shiu et al.~\cite{shiu2024} with the FlyWire v\FlyVersion{} whole-brain wiring \cite{dorkenwald2024,schlegel2024}. The model integrates signed synaptic input, emits spikes at threshold, and resets. I retained the published neural dynamics and baseline wiring. Simulations used the Brian2 framework \cite{stimberg2019}. A reusable runner delivered a separate Poisson spike train to each driven neuron. It reset neural state between presentations and carried forward only the weights specified by my learning rule. This changed how stimuli were delivered while preserving the spiking equations and baseline synapses. This is a simplified computer model of fly wiring. It is neither a fly nor an upload, and nothing in it experiences anything.
+
+For market decisions I directly drove disjoint pools of \Pool{} left-hemisphere Kenyon cells (KCs) per feature. The same cells represented a feature across markets and framings. A clipped, linear mapping took each feature to a Poisson input rate between \MinRate{} and \MaxRate{} Hz. The circuit received separate YES and NO presentations using the same simulation seed. The NO framing complemented normalized price and signal, reversed the sign of price change, and retained time and liquidity. Total drive could therefore differ between the framings.
+
+On historical markets only price, price change, and days to scheduled close varied. Price was the last observation strictly before the decision, at most \Lookback{} hours old. Change subtracted the most recent observation at or before the previous day's cutoff. Histories missing either observation were ineligible. Time used the scheduled end, clipped at \DaysCap{} days for encoding. The external-signal and liquidity pools each received \Neutral{} (\NeutralRate{} Hz) in both framings on every market. They supplied background drive without identifying the market.
+
+\subsection*{Readout, forecasts, and reinforcement}
+I averaged firing rates within each mushroom-body output neuron (MBON) type over all \MbonCount{} instances across both hemispheres, counting silent instances. MBONs are the mushroom body's downstream output channels \cite{aso2014architecture,aso2014valence}. The CIRCUIT-\Dominance{} readout is this project's scalar score, formed by summing signed type means. A type receiving at least \Dominance\% of its direct annotated PAM and \PunishFamily{} dopamine-family input from PAM had a negative sign. Dominance by \PunishFamily{} gave a positive sign. Mixed or unassigned types contributed zero. These are operational signs inferred from connectivity, not measurements of MBON valence in this model.
+
+Each framing lasted \Duration{} ms per trial, with \CueTrials{} trials. The raw score difference \(D=S_{\rm YES}-S_{\rm NO}\) selected the side with the higher score. A tie triggered seeded exploration during training and abstention during testing. The raw YES forecast was the logistic function of \(D/\Scale\). Each arm fitted a Platt slope and intercept to its own training logits and outcomes and froze this calibration for its test block \cite{platt2000,niculescumizil2005}. The Brier calculation included forecasts on abstentions \cite{brier1950,gneiting2007}.
+
+On an acted training decision the teaching signal was the settlement payoff for the chosen side, less a fee of \Fee{} and half a full spread of \Spread{}. Gains selected PAM and losses selected \PunishFamily{}. I used the clipped absolute reward as the strength. Dopamine here is an abstract gate applied outside the spiking simulator. I did not stimulate dopamine neurons or simulate dopamine release.
+
+Only existing KC-to-MBON weights could learn. For the chosen framing, a KC firing at or below \Active{} Hz had zero eligibility. Above threshold its eligibility \(e\) was its rate divided by \RefHz{} Hz, capped at unity. For an MBON in the selected family compartment, the rule moved its eligible weight \(w\) a fraction \(\Eta\,e\,|r|\) of the distance toward \(\FloorFrac\,w_{\rm base}\), where \(|r|\) is the clipped reward magnitude. After each acted resolution, every weight drifted a fraction \Drift{} of the remaining distance back toward baseline. Abstentions triggered neither operation. Testing froze all weights.
+
+\clearpage
+\subsection*{Cue-conditioning test}
+I drove disjoint left-side pools A and B at \CueRate{} Hz. The shared baseline test measured both cues with \CueSeeds{} seeds and \CueTrials{} trials per seed. Each condition then received \CueTrain{} single-trial presentations in balanced pairs with seeded within-pair order. After training I repeated the baseline test with the same seeds and frozen weights. Let \(\Delta\) be the post-minus-pre change in mean \(S_A-S_B\), and \(T=\NoiseFactor\sigma\), where \(\sigma\) is the sample standard deviation of the baseline difference across seeds.
+
+A pass required \(\Delta\ge T\) for reward A, \(|\Delta|<T\) for learning off, and \(\Delta\le -T\) for reward B. When A alone was punished, the absolute change in B's mean score had to stay below \(\NoiseFactor\sigma_B\), using B's own baseline standard deviation. Rewarding both cues was a reported-only diagnostic because their baseline responses differed. A nonfinite or zero primary noise estimate made the test inconclusive.
+
+\subsection*{\syn{}: synthetic markets}
+For each independent market the generator drew a latent probability \(q\) uniformly on \([\LatentLo,\LatentHi]\) and a binary settlement from \(q\). The quote added uniform error within \(\pm\PriceNoise\) to \(q\) and clipped the result to \([\QuoteLo,\QuoteHi]\). A signal of strength \(s\) mixed \(q\) with an independent uniform distractor on \([\DistLo,\DistHi]\), with weight \(s\) on truth. Synthetic change was the difference from the previous generated quote. Time and liquidity were seeded distractors. The same market seeds held draws and settlements fixed as only the signal mixture changed.
+
+Each of \SynSeeds{} sequences supplied \TrainChain{} training and \TestChain{} subsequent test markets at each strength (\NSyn{} test decisions per strength). The profit-trained arm and learning-off arm shared inputs and seeds. The price comparator used the generator's exact conditional mean \(E[q\mid\mathrm{quote}]\), accounting for clipping. Strength \NullStrength{} was the no-signal control. The smallest passing strength among \WeakStrength{}, \StrongStrength{}, and \OracleStrength{} would set the signal requirement. A pass at the null strength would invalidate that interpretation. At \OracleStrength{} the signal was \(q\) itself.
+
+An ignition event was an operational circuit diagnostic, not a biological label. A presentation was called ignited when more than \IgnPct\% of non-stimulated KCs fired above \IgnHz{} Hz in any simulated trial. The threshold was fixed before the forecasting results. Sparse and decorrelated KC activity is relevant to odor discrimination in flies \cite{lin2014}, but this diagnostic was designed for this simulator and does not establish that an ignited model state corresponds to a particular in vivo state.
+
+\subsection*{\real{}: historical markets}
+I sampled closed, resolved binary YES/NO markets from Polymarket's Gamma metadata endpoint, which supplies market records through keyset pagination \cite{polymarketmarket2026}. Price histories came from the central limit order book (CLOB) endpoint, an order-book service whose \texttt{/prices-history} route returns historical prices \cite{polymarketprice2026}. Eligibility required exact binary settlement, a usable schedule, final volume of at least \mbox{\$\SelectionFloor}, and a market still open at its decision time. A deterministic seeded draw placed that time uniformly within the scheduled life, trimming a day at both ends. Within each event, the eligible market with the lowest seeded hash of its ID represented that event. A seeded hash ordered IDs within each pool. The fill plan was the resulting ordered list of market identifiers and counts to retrieve. It advanced through this list using timestamp availability, held a prespecified reserve, and did not use prices or outcomes to decide when to stop.
+
+Training markets had resolved before \SplitDay{} UTC. Test decision times were on or after \TestStart{} and before \TestEnd{} UTC. Ranked usable markets formed \Chains{} disjoint chains, each with \TrainChain{} training markets in resolution order, followed by \TestChain{} test markets in decision-time order. The outcomes were used sequentially for teaching in the historical replay. Circuit training used \RealTrainTotal{} markets. Each arm faced identical test inputs. The learning-off arm retained the connectome weights. In a third arm, a seeded permutation shuffled training outcomes within chain for both reinforcement and Platt fitting. Its test forecasts were evaluated against the true settlements.
+
+\clearpage
+\subsection*{Price calibration, scoring, and pass rules}
+Before scoring any historical test market, I compared raw price with a monotone price calibrator on all \CVSize{} training markets, including reserves. I pooled tied prices, fitted isotonic regression, and shrank each block toward its mean quote with pseudo-count \Pseudo{}. The pool-adjacent-violators algorithm is a standard construction for a monotone calibration map \cite{niculescumizil2005}. Reapplying weighted pool-adjacent-violators restored monotonicity after shrinkage. The resulting map interpolated between block centers and held the endpoint values outside them. A \Folds{}-fold training comparison assigned folds by seeded market-ID hash. The raw price was retained unless calibration lowered cross-validated Brier loss. The frozen manifest checked the comparator and chain inputs before execution.
+
+For each held-out market with outcome \(y\), the paired improvement was the benchmark's squared forecast error minus the trained circuit's squared forecast error. Positive values favor the trained circuit. In each phase, the pass rule required the lower endpoints of \emph{both} \Confidence\% percentile bootstrap intervals to exceed zero, against the relevant price comparator and against learning off. Each comparison used \Resamples{} seeded resamples of markets, preserving pairing within each draw \cite{efron1993}. The synthetic rule operated separately at each strength. For historical markets, a positive lower bound for the shuffled-outcome arm over price would flag a failed null control and preclude a successful verdict. The gate-only evaluator was the code path that assembled these preregistered comparisons and emitted the verdict after all planned aggregate job outputs existed. The realized minimum detectable effect (MDE) was \(\MdeFactor\,s_d/\sqrt{n}\), where \(s_d\) is the sample standard deviation of the paired difference.
+
+\subsection*{Registration and amendments}
+\begin{center}\small
+\begin{tabular}{@{}p{.18\linewidth}p{.77\linewidth}@{}}
+\hline
+\textbf{Commit date} & \textbf{Decision or result recorded in Git}\\ \hline
+\CueSpecDate & Cue protocol \entry{CueSpec} and initial synthetic protocol \entry{SynSpec}.\\
+\CueVerdictDate & Cue verdict \entry{CueVerdict}.\\
+\SweepLockDate & Final strength grid, power design and price-only posterior \entry{SweepLock}.\\
+\BudgetDate & Synthetic simulations used \entry{SweepRun}. Accuracy-reward and drift-disabled arms dropped for budget \entry{Budget}.\\
+\IgnitionAuditDate & During the sweep, an operational inspection of ignition and drive fields prompted a reported-only analysis \entry{IgnitionAudit}. The gate-only evaluator was tested on fake files before results were read \entry{GateCode}.\\
+\ListFreezeDate & Historical market-list hash committed \entry{ListFreeze}.\\
+\RealSpecDate & Historical preregistration and code \entry{RealSpec} (document dated \RealDocDate), build and drive sign-off \entry{SignOff}, and advance decision to run regardless of the synthetic verdict \entry{Independence}. Final code tag \texttt{\FrozenTag}: \entry{FrozenCode}.\\
+\SynVerdictDate & Synthetic verdict \entry{SynVerdict} computed with the frozen evaluator. The synthetic write-up followed on \SynReportDate{} (\entry{SynReport}), before the historical verdict.\\
+\RealVerdictDate & Historical verdict and job hashes \entry{RealVerdict}. Results appended on \RealReportDate{} (\entry{RealReport}).\\ \hline
+\end{tabular}
+\end{center}
+The consolidated protocol in the repository was assembled retrospectively from dated design records. The operational inspection omitted scores, actions, forecasts, outcomes and rewards. It did not alter the running sweep or its pass criteria. The cancelled synthetic arms were separate from the historical experiment.
+
+\clearpage
+\section*{Results}
+\subsection*{Cue-specific learning passed}
+Rewarding A increased the mean A-minus-B score by \RewardA{} Hz. The baseline standard deviation was \CueNoise{} Hz and the threshold was \Threshold{} Hz. With learning off the change was \OffCue{} Hz. Rewarding B instead reversed the change to \(\RewardB\) Hz. Punishing A changed the A-minus-B score by \(\PunishA\) Hz, while B's own score changed by \SparedB{} Hz, below its \BThreshold{} Hz threshold. All required controls passed. Rewarding both cues gave \(\RewardBoth\) Hz (reported only).
+
+\begin{center}
+\input{figures/learning}\\[4pt]
+\small\textbf{Figure \refstepcounter{figure}\thefigure.} Change in cue preference from baseline to frozen post-test. *Reward both was diagnostic. For punish A the gate used B's own score change.
+\end{center}
+
+\subsection*{\syn{}: no tested signal strength passed}
+All primary intervals lay entirely below zero, including at the positive control. The no-signal control did not produce a false pass. No signal requirement was demonstrated on the tested grid. The smallest nonzero strength was preregistered as underpowered for an ideal forecaster's incremental edge. In a post-hoc check that was not preregistered, a logistic-regression baseline given the latent probability and trained on the same 70 markets per sequence scored a Brier loss of 0.2072 at strength 1.0, against 0.2043 for the posterior (point estimates).
+
+\begin{center}\small
+\textbf{Table \refstepcounter{table}\thetable.} Synthetic primary comparisons. Positive differences favor training.\\[4pt]
+\begin{tabular}{lcc}
+\hline
+Strength & Against price posterior [\ci] & Against learning off [\ci]\\ \hline
+\synrow{Null}\synrow{Weak}\synrow{Strong}\synrow{Oracle}
+\hline
+\end{tabular}\\[6pt]
+\begin{tabular}{lrrr}
+\hline
+Strength & Posterior Brier & Learning off & Profit-trained \\ \hline
+\bsrow{Null}\bsrow{Weak}\bsrow{Strong}\bsrow{Oracle}
+\hline
+\end{tabular}
+\end{center}
+The posterior Brier score equals the trained Brier score plus the stored paired improvement, calculated before rounding.
+
+\clearpage
+\subsection*{\real{}: the trained circuit forecast worse than the price}
+The price calibration check gave training cross-validated Brier losses of \CVRaw{} for raw price and \CVFit{} for the isotonic map. The guard selected raw price. Across \NReal{} held-out markets, the trained circuit's Brier loss was \TrainedBrier{}, compared with \PriceBrier{} for price, \FixedBrier{} for learning off, and \ShuffledBrier{} for the shuffled-outcome arm. The shuffled arm failed to beat the price as expected, so the null-control safeguard did not trigger.
+
+\begin{center}\small
+\textbf{Table \refstepcounter{table}\thetable.} Historical paired comparisons. SD and MDE are reported only.\\[4pt]
+\begin{tabular}{lrcc}
+\hline
+Comparison & Mean improvement [\ci] & Paired SD & MDE\\ \hline
+Trained vs.\ price & \effect{RealMarket} & \MarketSD & \MarketMDE\\
+Trained vs.\ learning off & \effect{RealFixed} & \FixedSD & \FixedMDE\\
+Shuffled vs.\ price (null) & \effect{Shuffle} & --- & ---\\ \hline
+\end{tabular}
+\end{center}
+
+The preregistered verdict, as rendered in the committed result, reads:
+\begin{quote}\VerdictQuote\end{quote}
+Its closing clause (“This is not evidence of no edge”) was written before the result and refers only to setups the study did not test. Both primary intervals lie entirely below zero. For this circuit, set up this way, the data rule out an improvement of any size at the \Confidence\% level against either benchmark.
+
+\begin{center}
+\input{figures/improvements}\\[4pt]
+\small\textbf{Figure \refstepcounter{figure}\thefigure.} Mean held-out Brier improvement and paired \Confidence\% bootstrap intervals. Each synthetic row is a separate signal strength on the same market draws. The price comparator is the exact posterior for synthetic markets and raw price for historical markets.
+\end{center}
+
+\clearpage
+\subsection*{Reported only: historical analyses}
+\textbf{High-volume subset.} Among the \VolumeN{} test markets with final volume of at least \mbox{\$\VolumeCut}, mean improvement was \effect{VolumeMarket} against price and \effect{VolumeFixed} against learning off (\ci{}s).
+
+\textbf{Ignition exposure.} A trial was classified as ignited if more than \IgnPct\% of unstimulated KCs fired above \IgnHz{} Hz. A decision was exposed if any trial in either framing ignited. Counts below use \RealTrainTotal{} training and \NReal{} test decisions per arm.
+\begin{center}\small
+\begin{tabular}{lrr}
+\hline
+Arm & Exposed in training & Exposed in test\\ \hline
+Profit-trained & \TrainedTrain & \TrainedTest\\
+Learning off & \FixedTrain & \FixedTest\\
+Shuffled outcomes & \ShuffledTrain & \ShuffledTest\\ \hline
+\end{tabular}
+\end{center}
+\textbf{Sensitivity excluding ignited markets.} Excluding \Excluded{} test markets with an ignited framing in either primary arm left \CleanN{}. Mean improvements remained negative against both price, \effect{CleanMarket}, and learning off, \effect{CleanFixed} (\ci{}s). This exclusion selected on circuit response. The retained weights still reflect all training presentations.
+
+\textbf{Gross P\&L: \GrossLabel.} In the historical replay a YES contract paid the outcome minus the recorded price, a NO contract paid the reverse, and an abstention paid zero. The decision-time spread was unavailable. These descriptive payoffs did not enter the verdict.
+\begin{center}\small
+\begin{tabular}{lrr rr}
+\hline
+Arm & Total (units) & Per market [\ci] & Trades & Abstentions\\ \hline
+\grossrow{Profit-trained}{Trained}\grossrow{Learning off}{Fixed}\grossrow{Shuffled}{Shuffled}
+\hline
+\end{tabular}
+\end{center}
+
+\subsection*{Reported only: synthetic analyses}
+Comparing trained forecasts on the same markets with their no-signal counterparts gave positive improvements at \WeakStrength{}, \StrongStrength{}, and \OracleStrength{}, respectively: \effect{WeakSecondary}, \effect{StrongSecondary}, and \effect{OracleSecondary} (\ci{}s). This comparison answers whether supplying the signal helped a trained circuit relative to its own no-signal performance.
+
+\begin{center}\small
+\begin{tabular}{lrrrr}\hline
+&\multicolumn{2}{c}{Trained, exposed decisions}&\multicolumn{2}{c}{Learning off, exposed decisions}\\
+Strength & Train & Test & Train & Test\\ \hline
+\exrow{Null}\exrow{Weak}\exrow{Strong}\exrow{Oracle}\hline
+\end{tabular}\\[6pt]
+\begin{tabular}{lrcc}\hline
+Strength & Retained & Against posterior [\ci] & Against learning off [\ci]\\ \hline
+\senrow{Null}\senrow{Weak}\senrow{Strong}\senrow{Oracle}\hline
+\end{tabular}
+\end{center}
+Excluding exposed test markets did not meet both pass criteria at any strength. Neither these comparisons nor the historical reported-only analyses could change a verdict.
+
+\clearpage
+\section*{Discussion}
+The cue experiment and the forecasting experiments test different propositions. The cue test establishes that the implemented update can move a chosen scalar readout after repeated, controlled cue--teaching pairings. It is an internal check on the code path for saved KC activity, compartment assignment, weight depression, and frozen post-test scoring. It does not establish that the same update estimates conditional event probabilities well. Forecasting adds an initial market price, a sequential training history, calibration, an out-of-sample target, and a benchmark that aggregates other participants' information. Passing the cue test was therefore necessary for interpreting a learning-off comparison, but it was never evidence that the rule should improve market forecasts.
+
+The historical result points in the opposite direction. Training made the Brier score worse than both the raw price and learning off. Several mechanisms could contribute, but the present design cannot separate them. First, ignition exposure was much more frequent in the trained arm than in learning off. Removing exposed test markets reduced the magnitude of both negative differences, yet the remaining intervals still lay below zero. That pattern makes ignition a plausible contributor, while leaving it unable to explain the whole result. Second, each chain supplied only \TrainChain{} training markets before \TestChain{} frozen test markets. A longer training schedule could have changed the balance between retained weight changes and drift. Third, the unbalanced, direct-KC encoding can make total drive differ between YES and NO framings, so the scalar readout can partly reflect input drive rather than a useful market representation. The synthetic sweep itself recorded that learning-induced ignition and insufficient learning were competing explanations for a non-pass. No causal attribution follows from the aggregate results.
+
+The input restriction also matters. On historical markets, only the price, its preceding-day change, and time to scheduled close varied. The two remaining pools were constants. Any edge therefore had to come from transforming information already present in the market history. Prediction-market prices can be useful summaries of participant beliefs while remaining imperfect probability estimates \cite{wolfers2004,wolferszitzewitz2006,manski2006}. The synthetic design quantifies why small incremental improvements were demanding to detect under its own generator. Its preregistered calculation gave an ideal-forecaster Brier edge of \IdealWeak{} at strength \WeakStrength{} and estimated power of \IdealWeakPower{} at the planned test size, whereas the positive-control signal at strength \OracleStrength{} had an ideal edge of \IdealOracle{}. The post-hoc logistic baseline that received the latent probability does not answer the same question and was not used to set the pass rule. It only reinforces that a rich signal at the input does not guarantee a successful short-horizon learned forecast in this setup.
+
+The gross P\&L table does not alter this interpretation. Every historical arm, including the shuffled-outcome control, had positive gross P\&L under the reported accounting convention. That convention omits fees and spread and makes one contract decision at the observed price. It is therefore descriptive accounting, not evidence that reinforcement learned an edge. The Brier comparison is the designated forecast test, and the shuffled control shows why a positive gross total cannot identify the learning rule as its source.
+
+The rule was informed by mushroom-body organization, but it is deliberately simpler than measured biology. In flies, PAM activity has been associated with reward reinforcement \cite{liu2012}, PPL1 activity with aversive reinforcement \cite{claridgechang2009}, and dopamine pairing can drive odor-specific KC--MBON plasticity \cite{hige2015}. Here dopamine was a signed external gate selected from a net payoff, applied to a connectivity-derived family compartment, and followed by a fixed drift rule. The simulator did not model dopamine release, dopamine-neuron firing during learning, detailed eligibility traces, or the full variety of synaptic changes. The connection is therefore an engineered hypothesis about how a compartmentalized circuit might be adapted, not a reproduction of a measured fly-learning mechanism.
+
+Several extensions follow directly from the design. A model could receive information external to its own price history, train for longer histories, and compare alternative readouts. Inhibition or homeostatic mechanisms could be tested as ways to reduce the model's ignition exposure, motivated by evidence that feedback inhibition supports sparse KC coding \cite{lin2014}. The preregistered synthetic accuracy-reward arm, which would teach from forecast accuracy rather than payoff, was dropped for budget before its run and remains an untested alternative. These are distinct follow-up experiments. They cannot retroactively change the negative result reported here.
+
+\section*{Limitations}
+Direct KC stimulation bypasses sensory input. The dopamine-family assignment is a connectivity proxy for compartments, and the KC-to-MBON sign and readout assignments lack biological verification at the level used here. Pool identity and total input drive can both influence MBON activity. Equal reinforcement of initially unequal cues can produce unequal changes. Cue conditioning establishes a property of this rule in this simulator.
+
+The synthetic generator was designed to expose a known signal. Its price change uses successive independent markets, and its cost and noise assumptions lack empirical calibration. At the positive control, even a post-hoc logistic baseline given the latent probability scored worse than the posterior on the point estimate. The short training blocks and training-induced ignition limit attribution of the performance loss. The accuracy-reward and drift-disabled arms were dropped. The results apply to the profit rule and drift setting actually tested.
+
+Historical selection by final volume favors markets that attracted attention. Excluding markets closed before the sampled decision time underrepresents early resolutions. Coverage is limited to the markets served by the metadata endpoint. Each event contributed a single market, but series were uncapped. Correlation within a series could make the market bootstrap intervals too narrow, because market-level bootstrap resampling treats the sampled markets as independent units \cite{cameron2015}. The project record leaves open whether a historical price was a midpoint or a last trade and whether the listed scheduled end had been edited. Neither field establishes an executable quote. The preregistration specified no trading rule for the price comparator. A price-only trading rule would make no trades when the comparator equals the raw price, so the price comparator has no trading counterpart here.
+
+The historical circuit received only market-internal information. Other inputs, more training, and different readouts remain untested. The project is independent of Polymarket and has no affiliation with it.
+
+\section*{Use of AI tools}
+The entire manuscript was drafted with OpenAI Codex, using several GPT models, from the committed project record and revised under the author's review. Anthropic's Claude made later edits to the manuscript and independently checked the references and numbers. Much of the simulation and analysis code was written with AI coding assistants, including Claude Code, under the author's direction. The manuscript numbers are generated by script from committed verdict files. Methods were checked against code at tag \texttt{\FrozenTag}; every reference was checked against its DOI record, as logged in \texttt{paper/REFERENCES\_CHECK.md} in the repository; and the author reviewed all text.
+
+\section*{Affiliation, funding and competing interests}
+This was an independent project, carried out outside any Penn laboratory or course and without Penn resources; the University of Pennsylvania did not review or endorse it. This work received no external funding; computing costs were paid by the author. The author declares no competing interests.
+
+\section*{Data and code availability}
+The public repository is \texttt{\RepoAddress}. Simulation and final evaluation code are identified by the \texttt{\FrozenTag} tag. The phase verdicts and file hashes are committed aggregates. The script \texttt{paper/make\_numbers.py} rebuilds the manuscript numbers and plots from versioned inputs. Raw Polymarket histories, market lists, and individual forecasts are excluded. The frozen market list and fill plan are available to editors and reviewers on request. The project website is \texttt{\SiteAddress}.
+
+\begin{thebibliography}{99}
+\bibitem{dorkenwald2024} Dorkenwald, S. et al. Neuronal wiring diagram of an adult brain. \emph{Nature} \textbf{634}, 124--138 (2024). doi:10.1038/s41586-024-07558-y.
+\bibitem{schlegel2024} Schlegel, P. et al. Whole-brain annotation and multi-connectome cell typing of \emph{Drosophila}. \emph{Nature} \textbf{634}, 139--152 (2024). doi:10.1038/s41586-024-07686-5.
+\bibitem{shiu2024} Shiu, P. K. et al. A \emph{Drosophila} computational brain model reveals sensorimotor processing. \emph{Nature} \textbf{634}, 210--219 (2024). doi:10.1038/s41586-024-07763-9.
+\bibitem{stimberg2019} Stimberg, M., Brette, R. and Goodman, D. F. M. Brian 2, an intuitive and efficient neural simulator. \emph{eLife} \textbf{8}, e47314 (2019). doi:10.7554/eLife.47314.
+\bibitem{aso2014architecture} Aso, Y. et al. The neuronal architecture of the mushroom body provides a logic for associative learning. \emph{eLife} \textbf{3}, e04577 (2014). doi:10.7554/eLife.04577.
+\bibitem{aso2014valence} Aso, Y. et al. Mushroom body output neurons encode valence and guide memory-based action selection in \emph{Drosophila}. \emph{eLife} \textbf{3}, e04580 (2014). doi:10.7554/eLife.04580.
+\bibitem{liu2012} Liu, C. et al. A subset of dopamine neurons signals reward for odour memory in \emph{Drosophila}. \emph{Nature} \textbf{488}, 512--516 (2012). doi:10.1038/nature11304.
+\bibitem{claridgechang2009} Claridge-Chang, A. et al. Writing memories with light-addressable reinforcement circuitry. \emph{Cell} \textbf{139}, 405--415 (2009). doi:10.1016/j.cell.2009.08.034.
+\bibitem{hige2015} Hige, T., Aso, Y., Modi, M. N., Rubin, G. M. and Turner, G. C. Heterosynaptic plasticity underlies aversive olfactory learning in \emph{Drosophila}. \emph{Neuron} \textbf{88}, 985--998 (2015). doi:10.1016/j.neuron.2015.11.003.
+\bibitem{lin2014} Lin, A. C. et al. Sparse, decorrelated odor coding in the mushroom body enhances learned odor discrimination. \emph{Nature Neuroscience} \textbf{17}, 559--568 (2014). doi:10.1038/nn.3660.
+\bibitem{wolfers2004} Wolfers, J. and Zitzewitz, E. Prediction markets. \emph{Journal of Economic Perspectives} \textbf{18}, 107--126 (2004). doi:10.1257/0895330041371321.
+\bibitem{wolferszitzewitz2006} Wolfers, J. and Zitzewitz, E. Interpreting prediction market prices as probabilities. NBER Working Paper 12200 (2006). doi:10.3386/w12200.
+\bibitem{manski2006} Manski, C. F. Interpreting the predictions of prediction markets. \emph{Economics Letters} \textbf{91}, 425--429 (2006). doi:10.1016/j.econlet.2006.01.004.
+\bibitem{brier1950} Brier, G. W. Verification of forecasts expressed in terms of probability. \emph{Monthly Weather Review} \textbf{78}, 1--3 (1950). doi:10.1175/1520-0493(1950)078\textless{}0001:VOFEIT\textgreater{}2.0.CO;2.
+\bibitem{gneiting2007} Gneiting, T. and Raftery, A. E. Strictly proper scoring rules, prediction, and estimation. \emph{Journal of the American Statistical Association} \textbf{102}, 359--378 (2007). doi:10.1198/016214506000001437.
+\bibitem{platt2000} Platt, J. C. Probabilities for SV machines. In \emph{Advances in Large Margin Classifiers}, 61--74 (MIT Press, 2000). doi:10.7551/mitpress/1113.003.0008.
+\bibitem{niculescumizil2005} Niculescu-Mizil, A. and Caruana, R. Predicting good probabilities with supervised learning. In \emph{Proceedings of the Twenty-Second International Conference on Machine Learning}, 625--632 (2005). doi:10.1145/1102351.1102430.
+\bibitem{efron1993} Efron, B. and Tibshirani, R. J. \emph{An Introduction to the Bootstrap} (Chapman and Hall, 1993). doi:10.1007/978-1-4899-4541-9.
+\bibitem{cameron2015} Cameron, A. C. and Miller, D. L. A practitioner's guide to cluster-robust inference. \emph{Journal of Human Resources} \textbf{50}, 317--372 (2015). doi:10.3368/jhr.50.2.317.
+\bibitem{nosek2018} Nosek, B. A. et al. The preregistration revolution. \emph{Proceedings of the National Academy of Sciences} \textbf{115}, 2600--2606 (2018). doi:10.1073/pnas.1708274114.
+\bibitem{polymarketmarket2026} Polymarket. List markets (keyset pagination). \url{https://docs.polymarket.com/api-reference/markets/list-markets-keyset-pagination} (accessed \AccessDate).
+\bibitem{polymarketprice2026} Polymarket. Get prices history. \url{https://docs.polymarket.com/api-reference/markets/get-prices-history} (accessed \AccessDate).
+\end{thebibliography}
+\end{document}
